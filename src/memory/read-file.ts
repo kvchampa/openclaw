@@ -12,6 +12,7 @@ export async function readMemoryFile(params: {
   relPath: string;
   from?: number;
   lines?: number;
+  userId?: string;
 }): Promise<{ text: string; path: string }> {
   const rawPath = params.relPath.trim();
   if (!rawPath) {
