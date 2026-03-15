@@ -47,21 +47,23 @@ export default definePluginEntry({
     api.registerMemoryPromptSection(buildPromptSection);
 
     api.registerTool(
-      (ctx) =>
-        api.runtime.tools.createMemorySearchTool({
+      (ctx) => {
+        const memorySearchTool = api.runtime.tools.createMemorySearchTool({
           config: ctx.config,
           agentSessionKey: ctx.sessionKey,
-        }),
-      { names: ["memory_search"] },
-    );
-
-    api.registerTool(
-      (ctx) =>
-        api.runtime.tools.createMemoryGetTool({
+          senderId: ctx.requesterSenderId,
+        });
+        const memoryGetTool = api.runtime.tools.createMemoryGetTool({
           config: ctx.config,
           agentSessionKey: ctx.sessionKey,
-        }),
-      { names: ["memory_get"] },
+          senderId: ctx.requesterSenderId,
+        });
+        if (!memorySearchTool || !memoryGetTool) {
+          return null;
+        }
+        return [memorySearchTool, memoryGetTool];
+      },
+      { names: ["memory_search", "memory_get"] },
     );
 
     api.registerCli(
