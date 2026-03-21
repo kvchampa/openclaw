@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import { cosineSimilarity, parseEmbedding, truncateUtf16Safe } from "../api.js";
+import { cosineSimilarity, extractKeywords, parseEmbedding, truncateUtf16Safe } from "../api.js";
 
 const vectorToBlob = (embedding: number[]): Buffer =>
   Buffer.from(new Float32Array(embedding).buffer);
@@ -18,12 +18,10 @@ function extractRelevantSnippet(
     return { snippet: text, offsetLines: 0 };
   }
 
-  // Try to find the query (case-insensitive) in the text
+  // Use the same tokenizer as the search engine so CJK terms and
+  // conversational queries produce correct anchor terms.
   const lowerText = text.toLowerCase();
-  const queryTerms = query
-    .toLowerCase()
-    .split(/\s+/)
-    .filter((term) => term.length > 2);
+  const queryTerms = extractKeywords(query).sort((a, b) => b.length - a.length);
 
   let matchIndex = -1;
 
