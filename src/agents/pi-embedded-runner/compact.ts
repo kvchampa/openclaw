@@ -380,18 +380,14 @@ async function runPostCompactionEpisodicEncoding(params: {
     // is compacted again (same hash → skip).
     const contentHash = crypto.createHash("sha256").update(entry.content).digest("hex");
 
-    // Use an atomic DB-level claim to prevent duplicate episode insertion when
-    // fire-and-forget compactions run concurrently for the same content.
-    // `claimContentHash` does an `INSERT OR IGNORE` against a sentinel table
-    // with a UNIQUE constraint, so only the first caller proceeds; subsequent
-    // concurrent calls see changes===0 and skip safely.
-    if (!store.claimContentHash(params.agentId, sessionKey, contentHash)) {
-      memLog.debug(
-        `episodic: skipping ${path.basename(params.sessionFile)} — content already encoded (hash ${contentHash.slice(0, 8)})`,
-      );
-      return;
-    }
-
+    // Encode all episodes (including embeddings) BEFORE claiming the dedup
+    // sentinel.  This ensures the hash is only recorded once all rows are
+    // successfully prepared; a crash or DB/API error mid-loop will not leave
+    // a permanent skip-entry for a transcript that was never fully encoded.
+    const encodedEpisodes: Array<{
+      ep: (typeof episodes)[number];
+      embedding: Float32Array | undefined;
+    }> = [];
     for (const ep of episodes) {
       // Generate embedding for the episode so semantic search works immediately
       let embedding: Float32Array | undefined;
@@ -402,6 +398,21 @@ async function runPostCompactionEpisodicEncoding(params: {
       } catch {
         // Embedding generation is best-effort; store episode without it
       }
+      encodedEpisodes.push({ ep, embedding });
+    }
+
+    // Now atomically claim the dedup sentinel.  Only insert episode rows if we
+    // won the race (changes === 1).  Any concurrent compaction for the same
+    // hash will see changes === 0 and skip, preventing duplicate rows.
+    // `claimContentHash` uses `INSERT OR IGNORE` against a UNIQUE constraint.
+    if (!store.claimContentHash(params.agentId, sessionKey, contentHash)) {
+      memLog.debug(
+        `episodic: skipping ${path.basename(params.sessionFile)} — content already encoded (hash ${contentHash.slice(0, 8)})`,
+      );
+      return;
+    }
+
+    for (const { ep, embedding } of encodedEpisodes) {
       store.create({
         agent_id: params.agentId,
         session_key: sessionKey,
