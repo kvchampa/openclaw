@@ -3,7 +3,7 @@ import {
   deepgramMediaUnderstandingProvider,
   groqMediaUnderstandingProvider,
 } from "../plugin-sdk/media-understanding.js";
-import { loadOpenClawPlugins } from "../plugins/loader.js";
+import { resolveEffectivePluginRegistry } from "../plugins/effective-registry.js";
 import { getActivePluginRegistry } from "../plugins/runtime.js";
 import { normalizeMediaProviderId } from "./provider-id.js";
 import type { MediaUnderstandingProvider } from "./types.js";
@@ -39,11 +39,9 @@ export function buildMediaUnderstandingRegistry(
   for (const provider of PROVIDERS) {
     mergeProviderIntoRegistry(registry, provider);
   }
-  const active = getActivePluginRegistry();
-  const pluginRegistry =
-    (active?.mediaUnderstandingProviders?.length ?? 0) > 0
-      ? active
-      : loadOpenClawPlugins({ config: cfg });
+  const pluginRegistry = cfg
+    ? resolveEffectivePluginRegistry({ config: cfg })
+    : getActivePluginRegistry();
   for (const entry of pluginRegistry?.mediaUnderstandingProviders ?? []) {
     mergeProviderIntoRegistry(registry, entry.provider);
   }
