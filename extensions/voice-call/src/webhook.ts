@@ -429,7 +429,7 @@ export class VoiceCallWebhookServer {
     // Realtime mode: return TwiML <Connect><Stream> for inbound ringing calls only.
     // Status callbacks (CallStatus=completed, outbound calls, etc.) must fall
     // through to the normal webhook pipeline so call state is updated correctly.
-    if (this.realtimeHandler) {
+    if (this.realtimeHandler && this.provider.name === "twilio") {
       const params = new URLSearchParams(ctx.rawBody);
       const callStatus = params.get("CallStatus");
       const direction = params.get("Direction");
