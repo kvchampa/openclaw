@@ -380,7 +380,12 @@ async function runPostCompactionEpisodicEncoding(params: {
     // is compacted again (same hash → skip).
     const contentHash = crypto.createHash("sha256").update(entry.content).digest("hex");
 
-    if (store.hasEpisodesForContentHash(params.agentId, sessionKey, contentHash)) {
+    // Use an atomic DB-level claim to prevent duplicate episode insertion when
+    // fire-and-forget compactions run concurrently for the same content.
+    // `claimContentHash` does an `INSERT OR IGNORE` against a sentinel table
+    // with a UNIQUE constraint, so only the first caller proceeds; subsequent
+    // concurrent calls see changes===0 and skip safely.
+    if (!store.claimContentHash(params.agentId, sessionKey, contentHash)) {
       memLog.debug(
         `episodic: skipping ${path.basename(params.sessionFile)} — content already encoded (hash ${contentHash.slice(0, 8)})`,
       );
