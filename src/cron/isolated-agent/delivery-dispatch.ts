@@ -553,6 +553,9 @@ export async function dispatchCronDelivery(
             runStartedAt: params.runStartedAt,
           })
         : undefined;
+    // Preserve pre-wait reply as fallback in case the post-wait read fails
+    // (e.g., session deleted between reads).
+    const preWaitCompletedDescendantReply = completedDescendantReply;
     const hadDescendants = activeSubagentRuns > 0 || Boolean(completedDescendantReply);
     if (activeSubagentRuns > 0 || expectedSubagentFollowup) {
       let finalReply = await waitForDescendantSubagentSummary({
@@ -567,6 +570,10 @@ export async function dispatchCronDelivery(
           sessionKey: params.agentSessionKey,
           runStartedAt: params.runStartedAt,
         });
+      }
+      // If still no reply, fall back to the pre-wait completed descendant reply.
+      if (!finalReply && activeSubagentRuns === 0 && preWaitCompletedDescendantReply) {
+        finalReply = preWaitCompletedDescendantReply;
       }
       if (finalReply && activeSubagentRuns === 0) {
         outputText = finalReply;
