@@ -105,8 +105,31 @@ const CronPatchObjectSchema = Type.Optional(
       schedule: CronScheduleSchema,
       sessionTarget: Type.Optional(Type.String({ description: "Session target" })),
       wakeMode: optionalStringEnum(CRON_WAKE_MODES),
-      payload: CronPayloadSchema,
-      delivery: CronDeliverySchema,
+      payload: Type.Optional(
+        Type.Object(
+          {
+            kind: optionalStringEnum(CRON_PAYLOAD_KINDS, { description: "Payload type" }),
+            text: Type.Optional(Type.String({ description: "Message text (kind=systemEvent)" })),
+            message: Type.Optional(Type.String({ description: "Agent prompt (kind=agentTurn)" })),
+            model: Type.Optional(Type.String({ description: "Model override" })),
+            thinking: Type.Optional(Type.String({ description: "Thinking level override" })),
+            timeoutSeconds: Type.Optional(Type.Number()),
+            lightContext: Type.Optional(Type.Boolean()),
+          },
+          { additionalProperties: true },
+        ),
+      ),
+      delivery: Type.Optional(
+        Type.Object(
+          {
+            mode: optionalStringEnum(CRON_DELIVERY_MODES, { description: "Delivery mode" }),
+            channel: Type.Optional(Type.String({ description: "Delivery channel" })),
+            to: Type.Optional(Type.String({ description: "Delivery target" })),
+            bestEffort: Type.Optional(Type.Boolean()),
+          },
+          { additionalProperties: true },
+        ),
+      ),
       description: Type.Optional(Type.String()),
       enabled: Type.Optional(Type.Boolean()),
       deleteAfterRun: Type.Optional(Type.Boolean()),
