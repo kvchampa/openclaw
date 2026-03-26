@@ -39,7 +39,9 @@ const CronScheduleSchema = Type.Optional(
       kind: stringEnum(CRON_SCHEDULE_KINDS, { description: "Schedule type" }),
       at: Type.Optional(Type.String({ description: "ISO-8601 timestamp (kind=at)" })),
       everyMs: Type.Optional(Type.Number({ description: "Interval in milliseconds (kind=every)" })),
-      anchorMs: Type.Optional(Type.Number({ description: "Optional start anchor in milliseconds (kind=every)" })),
+      anchorMs: Type.Optional(
+        Type.Number({ description: "Optional start anchor in milliseconds (kind=every)" }),
+      ),
       expr: Type.Optional(Type.String({ description: "Cron expression (kind=cron)" })),
       tz: Type.Optional(Type.String({ description: "IANA timezone (kind=cron)" })),
     },
