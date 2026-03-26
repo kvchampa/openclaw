@@ -4,6 +4,7 @@ import { createCommandHandlers } from "./tui-command-handlers.js";
 type LoadHistoryMock = ReturnType<typeof vi.fn> & (() => Promise<void>);
 type SetActivityStatusMock = ReturnType<typeof vi.fn> & ((text: string) => void);
 type SetSessionMock = ReturnType<typeof vi.fn> & ((key: string) => Promise<void>);
+type EnqueueQueuedMessageMock = ReturnType<typeof vi.fn> & ((text: string) => number);
 
 function createHarness(params?: {
   sendChat?: ReturnType<typeof vi.fn>;
@@ -11,6 +12,7 @@ function createHarness(params?: {
   setSession?: SetSessionMock;
   loadHistory?: LoadHistoryMock;
   setActivityStatus?: SetActivityStatusMock;
+  enqueueQueuedMessage?: EnqueueQueuedMessageMock;
   isConnected?: boolean;
   activeChatRunId?: string | null;
 }) {
@@ -22,6 +24,8 @@ function createHarness(params?: {
   const requestRender = vi.fn();
   const noteLocalRunId = vi.fn();
   const noteLocalBtwRunId = vi.fn();
+  const enqueueQueuedMessage =
+    params?.enqueueQueuedMessage ?? (vi.fn().mockReturnValue(1) as EnqueueQueuedMessageMock);
   const loadHistory =
     params?.loadHistory ?? (vi.fn().mockResolvedValue(undefined) as LoadHistoryMock);
   const setActivityStatus = params?.setActivityStatus ?? (vi.fn() as SetActivityStatusMock);
@@ -51,6 +55,7 @@ function createHarness(params?: {
     applySessionInfoFromPatch: vi.fn(),
     noteLocalRunId,
     noteLocalBtwRunId,
+    enqueueQueuedMessage,
     forgetLocalRunId: vi.fn(),
     forgetLocalBtwRunId: vi.fn(),
     requestExit: vi.fn(),
@@ -68,6 +73,7 @@ function createHarness(params?: {
     setActivityStatus,
     noteLocalRunId,
     noteLocalBtwRunId,
+    enqueueQueuedMessage,
     state,
   };
 }
@@ -138,6 +144,22 @@ describe("tui command handlers", () => {
         message: "/btw what changed?",
       }),
     );
+  });
+
+  it("queues normal prompts while another run is active", async () => {
+    const enqueueQueuedMessage = vi.fn().mockReturnValue(2);
+    const { handleCommand, sendChat, addUser, addSystem, state } = createHarness({
+      activeChatRunId: "run-active",
+      enqueueQueuedMessage,
+    });
+
+    await handleCommand("/context");
+
+    expect(enqueueQueuedMessage).toHaveBeenCalledWith("/context");
+    expect(sendChat).not.toHaveBeenCalled();
+    expect(addUser).not.toHaveBeenCalled();
+    expect(addSystem).toHaveBeenCalledWith("queued prompt (2 pending)");
+    expect(state.activeChatRunId).toBe("run-active");
   });
 
   it("creates unique session for /new and resets shared session for /reset", async () => {

@@ -105,6 +105,16 @@ export class ToolExecutionComponent extends Container {
     this.refresh();
   }
 
+  finishPending(opts?: { isError?: boolean }) {
+    if (!this.isPartial) {
+      return false;
+    }
+    this.isPartial = false;
+    this.isError = Boolean(opts?.isError);
+    this.refresh();
+    return true;
+  }
+
   private refresh() {
     const bg = this.isPartial
       ? theme.toolPendingBg
