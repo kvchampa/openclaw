@@ -1230,6 +1230,20 @@
       "hasChildren": false
     },
     {
+      "path": "agents.defaults.contextInjection",
+      "kind": "core",
+      "type": "string",
+      "required": false,
+      "deprecated": false,
+      "sensitive": false,
+      "tags": [
+        "advanced"
+      ],
+      "label": "Context Injection",
+      "help": "Controls when workspace bootstrap files are injected into the system prompt: \"always\" (default) re-injects every turn, \"continuation-skip\" skips injection on continuation turns to save tokens.",
+      "hasChildren": false
+    },
+    {
       "path": "agents.defaults.contextPruning",
       "kind": "core",
       "type": "object",
