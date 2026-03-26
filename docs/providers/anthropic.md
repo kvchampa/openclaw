@@ -187,7 +187,7 @@ Note: Anthropic currently rejects `context-1m-*` beta requests when using
 OAuth/subscription tokens (`sk-ant-oat-*`). OpenClaw automatically skips the
 context1m beta header for OAuth auth and keeps the required OAuth betas.
 
-## Option B: Claude CLI as the message provider
+## Option B: Claude CLI provider
 
 **Best for:** a single-user gateway host that already has Claude CLI installed
 and signed in with a Claude subscription.
@@ -221,7 +221,7 @@ claude auth status
 - OpenClaw auto-loads the bundled Anthropic plugin at gateway startup when your
   config explicitly references `claude-cli/...` or `claude-cli` backend config.
 
-### Config snippet
+### Config snippet (claude-cli)
 
 ```json5
 {
