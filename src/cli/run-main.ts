@@ -27,6 +27,16 @@ async function closeCliMemoryManagers(): Promise<void> {
   }
 }
 
+async function maintainRootLocalConfigSchemaArtifacts(): Promise<void> {
+  try {
+    const { maintainLocalConfigJsonSchemaArtifacts } =
+      await import("../config/local-json-schema.js");
+    await maintainLocalConfigJsonSchemaArtifacts();
+  } catch (error) {
+    console.warn(`Failed to maintain local config schema artifacts: ${String(error)}`);
+  }
+}
+
 export function rewriteUpdateFlagArgv(argv: string[]): string[] {
   const index = argv.indexOf("--update");
   if (index === -1) {
@@ -148,6 +158,9 @@ export async function runCli(argv: string[] = process.argv) {
     // Register the primary command (builtin or subcli) so help and command parsing
     // are correct even with lazy command registration.
     const primary = getPrimaryCommand(parseArgv);
+    if (!primary) {
+      await maintainRootLocalConfigSchemaArtifacts();
+    }
     if (primary) {
       const { getProgramContext } = await import("./program/program-context.js");
       const ctx = getProgramContext(program);

@@ -343,6 +343,10 @@ export const GENERATED_BASE_CONFIG_SCHEMA = {
           checkOnStart: {
             type: "boolean",
           },
+          maintain_config_json_schema: {
+            type: "boolean",
+            default: true,
+          },
           auto: {
             type: "object",
             properties: {
@@ -11944,6 +11948,11 @@ export const GENERATED_BASE_CONFIG_SCHEMA = {
       label: "Update Check on Start",
       help: "Check for npm updates when the gateway starts (default: true).",
       tags: ["automation"],
+    },
+    "update.maintain_config_json_schema": {
+      label: "Maintain Config JSON Schema",
+      help: "Keep a local openclaw_schema.json beside openclaw.json and default $schema to that file when missing or empty (default: true).",
+      tags: ["advanced"],
     },
     "update.auto.enabled": {
       label: "Auto Update Enabled",
