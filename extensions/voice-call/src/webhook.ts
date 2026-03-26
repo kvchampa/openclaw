@@ -426,14 +426,20 @@ export class VoiceCallWebhookServer {
       return { statusCode: 401, body: "Unauthorized" };
     }
 
-    // Realtime mode: return TwiML <Connect><Stream> for inbound ringing calls only.
-    // Status callbacks (CallStatus=completed, outbound calls, etc.) must fall
-    // through to the normal webhook pipeline so call state is updated correctly.
+    // Realtime mode: return TwiML <Connect><Stream> for calls that need bridging.
+    // Status callbacks (CallStatus=completed etc.) must fall through to the normal
+    // webhook pipeline so call state is updated correctly.
     if (this.realtimeHandler && this.provider.name === "twilio") {
       const params = new URLSearchParams(ctx.rawBody);
       const callStatus = params.get("CallStatus");
       const direction = params.get("Direction");
-      if (callStatus === "ringing" && (!direction || direction === "inbound")) {
+      const isInboundRinging =
+        callStatus === "ringing" && (!direction || direction === "inbound");
+      // outbound-api calls fire the webhook during ringing; TwiML executes on answer
+      const isOutboundActive =
+        direction === "outbound-api" &&
+        (callStatus === "ringing" || callStatus === "in-progress");
+      if (isInboundRinging || isOutboundActive) {
         return this.realtimeHandler.buildTwiMLPayload(req, params);
       }
     }
