@@ -488,7 +488,7 @@ export function createOllamaStreamFn(
 
         if (!response.ok) {
           const errorText = await response.text().catch(() => "unknown error");
-          throw new Error(`Ollama API error ${response.status}: ${errorText}`);
+          throw new Error(`${response.status} ${errorText}`);
         }
 
         if (!response.body) {
