@@ -3018,7 +3018,7 @@
           "exportName": "buildChannelOutboundSessionRoute",
           "kind": "function",
           "source": {
-            "line": 163,
+            "line": 161,
             "path": "src/plugin-sdk/core.ts"
           }
         },
@@ -3050,11 +3050,20 @@
           }
         },
         {
+          "declaration": "export function createAssistantMessageEventStream(): AssistantMessageEventStream;",
+          "exportName": "createAssistantMessageEventStream",
+          "kind": "function",
+          "source": {
+            "line": 20,
+            "path": "node_modules/@mariozechner/pi-ai/dist/utils/event-stream.d.ts"
+          }
+        },
+        {
           "declaration": "export function createChannelPluginBase<TResolvedAccount>(params: CreateChannelPluginBaseOptions<TResolvedAccount>): CreatedChannelPluginBase<TResolvedAccount>;",
           "exportName": "createChannelPluginBase",
           "kind": "function",
           "source": {
-            "line": 437,
+            "line": 435,
             "path": "src/plugin-sdk/core.ts"
           }
         },
@@ -3063,7 +3072,7 @@
           "exportName": "createChatChannelPlugin",
           "kind": "function",
           "source": {
-            "line": 414,
+            "line": 412,
             "path": "src/plugin-sdk/core.ts"
           }
         },
@@ -3072,7 +3081,7 @@
           "exportName": "defineChannelPluginEntry",
           "kind": "function",
           "source": {
-            "line": 246,
+            "line": 244,
             "path": "src/plugin-sdk/core.ts"
           }
         },
@@ -3090,7 +3099,7 @@
           "exportName": "defineSetupPluginEntry",
           "kind": "function",
           "source": {
-            "line": 277,
+            "line": 275,
             "path": "src/plugin-sdk/core.ts"
           }
         },
@@ -3288,7 +3297,7 @@
           "exportName": "stripChannelTargetPrefix",
           "kind": "function",
           "source": {
-            "line": 143,
+            "line": 141,
             "path": "src/plugin-sdk/core.ts"
           }
         },
@@ -3297,7 +3306,7 @@
           "exportName": "stripTargetKindPrefix",
           "kind": "function",
           "source": {
-            "line": 155,
+            "line": 153,
             "path": "src/plugin-sdk/core.ts"
           }
         },
@@ -3338,6 +3347,15 @@
           }
         },
         {
+          "declaration": "export type AssistantMessageEvent = AssistantMessageEvent;",
+          "exportName": "AssistantMessageEvent",
+          "kind": "type",
+          "source": {
+            "line": 163,
+            "path": "node_modules/@mariozechner/pi-ai/dist/types.d.ts"
+          }
+        },
+        {
           "declaration": "export type ChannelMessageActionContext = ChannelMessageActionContext;",
           "exportName": "ChannelMessageActionContext",
           "kind": "type",
@@ -3369,7 +3387,7 @@
           "exportName": "ChannelOutboundSessionRouteParams",
           "kind": "type",
           "source": {
-            "line": 138,
+            "line": 136,
             "path": "src/plugin-sdk/core.ts"
           }
         },
@@ -3824,6 +3842,33 @@
           }
         },
         {
+          "declaration": "export type StreamFn = StreamFn;",
+          "exportName": "StreamFn",
+          "kind": "type",
+          "source": {
+            "line": 12,
+            "path": "node_modules/@mariozechner/pi-agent-core/dist/types.d.ts"
+          }
+        },
+        {
+          "declaration": "export type StreamFnFactory = StreamFnFactory;",
+          "exportName": "StreamFnFactory",
+          "kind": "type",
+          "source": {
+            "line": 56,
+            "path": "src/agents/stream-provider-registry.ts"
+          }
+        },
+        {
+          "declaration": "export type StreamProviderResolveContext = StreamProviderResolveContext;",
+          "exportName": "StreamProviderResolveContext",
+          "kind": "type",
+          "source": {
+            "line": 35,
+            "path": "src/agents/stream-provider-registry.ts"
+          }
+        },
+        {
           "declaration": "export type TailscaleStatusCommandResult = TailscaleStatusCommandResult;",
           "exportName": "TailscaleStatusCommandResult",
           "kind": "type",
@@ -3857,6 +3902,51 @@
           "source": {
             "line": 1,
             "path": "src/infra/provider-usage.types.ts"
+          }
+        },
+        {
+          "declaration": "export interface AssistantMessage",
+          "exportName": "AssistantMessage",
+          "kind": "interface",
+          "source": {
+            "line": 122,
+            "path": "node_modules/@mariozechner/pi-ai/dist/types.d.ts"
+          }
+        },
+        {
+          "declaration": "export interface TextContent",
+          "exportName": "TextContent",
+          "kind": "interface",
+          "source": {
+            "line": 76,
+            "path": "node_modules/@mariozechner/pi-ai/dist/types.d.ts"
+          }
+        },
+        {
+          "declaration": "export interface ThinkingContent",
+          "exportName": "ThinkingContent",
+          "kind": "interface",
+          "source": {
+            "line": 81,
+            "path": "node_modules/@mariozechner/pi-ai/dist/types.d.ts"
+          }
+        },
+        {
+          "declaration": "export interface ToolCall",
+          "exportName": "ToolCall",
+          "kind": "interface",
+          "source": {
+            "line": 95,
+            "path": "node_modules/@mariozechner/pi-ai/dist/types.d.ts"
+          }
+        },
+        {
+          "declaration": "export interface ToolResultMessage",
+          "exportName": "ToolResultMessage",
+          "kind": "interface",
+          "source": {
+            "line": 134,
+            "path": "node_modules/@mariozechner/pi-ai/dist/types.d.ts"
           }
         },
         {
