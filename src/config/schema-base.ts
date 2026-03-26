@@ -61,6 +61,13 @@ function computeBaseConfigSchemaStablePayload(): BaseConfigSchemaStablePayload {
     unrepresentable: "any",
   });
   schema.title = "OpenClawConfig";
+  const updateSchema = asSchemaObject(schema.properties?.update);
+  const maintainConfigJsonSchemaSchema = asSchemaObject(
+    updateSchema?.properties?.maintain_config_json_schema,
+  );
+  if (maintainConfigJsonSchemaSchema) {
+    maintainConfigJsonSchemaSchema.default = true;
+  }
   const stablePayload = {
     schema: stripChannelSchema(schema),
     uiHints: applyDerivedTags(mapSensitivePaths(OpenClawSchema, "", buildBaseHints())),
