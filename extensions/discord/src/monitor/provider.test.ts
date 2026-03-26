@@ -391,6 +391,53 @@ describe("monitorDiscordProvider", () => {
     expect(drained[0]?.message).toContain("4014");
   });
 
+  it("treats early gateway ENOTFOUND errors as non-fatal startup events", async () => {
+    const runtime = baseRuntime();
+    const emitter = new EventEmitter();
+    const drained: Array<{ message: string; type: string }> = [];
+    clientGetPluginMock.mockImplementation((name: string) =>
+      name === "gateway" ? { emitter, disconnect: vi.fn() } : undefined,
+    );
+    monitorLifecycleMock.mockImplementationOnce(async (params) => {
+      (
+        params as {
+          gatewaySupervisor?: {
+            drainPending: (
+              handler: (event: { message: string; type: string }) => "continue" | "stop",
+            ) => "continue" | "stop";
+          };
+          threadBindings: { stop: () => void };
+        }
+      ).gatewaySupervisor?.drainPending((event) => {
+        drained.push(event);
+        return "continue";
+      });
+      params.threadBindings.stop();
+    });
+    clientFetchUserMock.mockImplementationOnce(async () => {
+      const err = Object.assign(new Error("getaddrinfo ENOTFOUND gateway.discord.gg"), {
+        code: "ENOTFOUND",
+        syscall: "getaddrinfo",
+        hostname: "gateway.discord.gg",
+      });
+      emitter.emit("error", err);
+      return { id: "bot-1" };
+    });
+
+    await expect(
+      monitorDiscordProvider({
+        config: baseConfig(),
+        runtime,
+      }),
+    ).resolves.toBeUndefined();
+
+    expect(monitorLifecycleMock).toHaveBeenCalledTimes(1);
+    expect(drained).toHaveLength(1);
+    expect(drained[0]?.type).toBe("other");
+    expect(drained[0]?.message).toContain("ENOTFOUND");
+    expect(runtime.error).not.toHaveBeenCalledWith(expect.stringContaining("Uncaught exception"));
+  });
+
   it("passes default eventQueue.listenerTimeout of 120s to Carbon Client", async () => {
     await monitorDiscordProvider({
       config: baseConfig(),
