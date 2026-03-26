@@ -24,12 +24,23 @@ describe("classifyDiscordGatewayEvent", () => {
       isDisallowedIntentsError: () => false,
     });
 
-    expect(reconnectEvent.type).toBe("reconnect-exhausted");
-    expect(reconnectEvent.shouldStopLifecycle).toBe(true);
+    // maxAttempts=0 means intentional abort by health-monitor — must not stop lifecycle
+    expect(reconnectEvent.type).toBe("reconnect-aborted");
+    expect(reconnectEvent.shouldStopLifecycle).toBe(false);
     expect(fatalEvent.type).toBe("fatal");
     expect(disallowedEvent.type).toBe("disallowed-intents");
     expect(transientEvent.type).toBe("other");
     expect(transientEvent.shouldStopLifecycle).toBe(false);
+  });
+
+  it("treats genuine reconnect exhaustion as lifecycle-stopping", () => {
+    const exhaustedEvent = classifyDiscordGatewayEvent({
+      err: new Error("Max reconnect attempts (5) reached after code 1006"),
+      isDisallowedIntentsError: () => false,
+    });
+
+    expect(exhaustedEvent.type).toBe("reconnect-exhausted");
+    expect(exhaustedEvent.shouldStopLifecycle).toBe(true);
   });
 });
 
@@ -66,7 +77,7 @@ describe("createDiscordGatewaySupervisor", () => {
 
     expect(seen).toEqual(["disallowed-intents", "fatal"]);
     expect(runtime.error).toHaveBeenCalledWith(
-      expect.stringContaining("suppressed late gateway reconnect-exhausted error during teardown"),
+      expect.stringContaining("suppressed late gateway reconnect-aborted error during teardown"),
     );
   });
 

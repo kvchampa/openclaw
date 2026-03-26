@@ -8,6 +8,7 @@ export type DiscordGatewayEventType =
   | "disallowed-intents"
   | "fatal"
   | "other"
+  | "reconnect-aborted"
   | "reconnect-exhausted";
 
 export type DiscordGatewayEvent = {
@@ -43,11 +44,16 @@ export function classifyDiscordGatewayEvent(params: {
     };
   }
   if (message.includes("Max reconnect attempts")) {
+    // maxAttempts=0 means the disconnect was triggered intentionally by the
+    // health-monitor abort path (onAbort sets maxAttempts: 0 before calling
+    // gateway.disconnect()). This is a controlled teardown, not a real
+    // reconnect failure, so it should not stop the lifecycle.
+    const isIntentionalAbort = message.includes("(0)");
     return {
-      type: "reconnect-exhausted",
+      type: isIntentionalAbort ? "reconnect-aborted" : "reconnect-exhausted",
       err: params.err,
       message,
-      shouldStopLifecycle: true,
+      shouldStopLifecycle: !isIntentionalAbort,
     };
   }
   if (message.includes("Fatal Gateway error")) {
