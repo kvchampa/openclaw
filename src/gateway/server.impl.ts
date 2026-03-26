@@ -1168,6 +1168,9 @@ export async function startGatewayServer(
       chatDeltaSentAt: chatRunState.deltaSentAt,
       chatDeltaLastBroadcastLen: chatRunState.deltaLastBroadcastLen,
       addChatRun,
+      markLatestSessionRun: (sessionKey: string, runId: string) => {
+        chatRunState.latestSessionRuns.set(sessionKey, runId);
+      },
       removeChatRun,
       subscribeSessionEvents: sessionEventSubscribers.subscribe,
       unsubscribeSessionEvents: sessionEventSubscribers.unsubscribe,
