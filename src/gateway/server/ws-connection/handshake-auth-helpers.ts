@@ -67,10 +67,12 @@ export function shouldSkipBackendSelfPairing(params: {
   sharedAuthOk: boolean;
   authMethod: GatewayAuthResult["method"];
 }): boolean {
-  const isGatewayBackendClient =
-    params.connectParams.client.id === GATEWAY_CLIENT_IDS.GATEWAY_CLIENT &&
-    params.connectParams.client.mode === GATEWAY_CLIENT_MODES.BACKEND;
-  if (!isGatewayBackendClient) {
+  const isLocalTrustedClient =
+    (params.connectParams.client.id === GATEWAY_CLIENT_IDS.GATEWAY_CLIENT &&
+      params.connectParams.client.mode === GATEWAY_CLIENT_MODES.BACKEND) ||
+    (params.connectParams.client.id === GATEWAY_CLIENT_IDS.CLI &&
+      params.connectParams.client.mode === GATEWAY_CLIENT_MODES.CLI);
+  if (!isLocalTrustedClient) {
     return false;
   }
   const usesSharedSecretAuth = params.authMethod === "token" || params.authMethod === "password";
@@ -78,6 +80,18 @@ export function shouldSkipBackendSelfPairing(params: {
   // `authMethod === "device-token"` only reaches this helper after the caller
   // has already accepted auth (`authOk === true`), so a separate
   // `deviceTokenAuthOk` flag would be redundant here.
+  // For backend self-connections, require locality as defense-in-depth.
+  // For CLI connections with valid shared auth (token/password), skip
+  // the locality check — the token is the trust anchor and
+  // isLocalDirectRequest can produce false negatives in Docker
+  // (host networking, network_mode sharing) even when remoteAddress
+  // is 127.0.0.1.
+  const isCli =
+    params.connectParams.client.id === GATEWAY_CLIENT_IDS.CLI &&
+    params.connectParams.client.mode === GATEWAY_CLIENT_MODES.CLI;
+  if (isCli && params.sharedAuthOk && usesSharedSecretAuth && !params.hasBrowserOriginHeader) {
+    return true;
+  }
   return (
     params.isLocalClient &&
     !params.hasBrowserOriginHeader &&
