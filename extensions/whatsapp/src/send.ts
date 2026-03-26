@@ -33,18 +33,22 @@ export async function sendMessageWhatsApp(
   }
   const correlationId = generateSecureUuid();
   const startedAt = Date.now();
-  const { listener: active, accountId: resolvedAccountId } = requireActiveWebListener(
-    options.accountId,
-  );
   const cfg = options.cfg ?? loadConfig();
+  // Read defaultAccount without normalizing so it matches the exact listener key
+  // (setActiveWebListener uses resolveWebAccountId which only trims, not lowercases).
+  const rawDefaultAccount = (cfg.channels?.whatsapp as { defaultAccount?: string } | undefined)
+    ?.defaultAccount;
+  const requestedAccountId = options.accountId?.trim() || rawDefaultAccount?.trim() || undefined;
+  const { listener: active, accountId: resolvedAccountId } =
+    requireActiveWebListener(requestedAccountId);
   const account = resolveWhatsAppAccount({
     cfg,
-    accountId: resolvedAccountId ?? options.accountId,
+    accountId: resolvedAccountId,
   });
   const tableMode = resolveMarkdownTableMode({
     cfg,
     channel: "whatsapp",
-    accountId: resolvedAccountId ?? options.accountId,
+    accountId: resolvedAccountId,
   });
   text = convertMarkdownTables(text ?? "", tableMode);
   text = markdownToWhatsApp(text);
@@ -164,7 +168,13 @@ export async function sendPollWhatsApp(
 ): Promise<{ messageId: string; toJid: string }> {
   const correlationId = generateSecureUuid();
   const startedAt = Date.now();
-  const { listener: active } = requireActiveWebListener(options.accountId);
+  const cfg = options.cfg ?? loadConfig();
+  // Read defaultAccount without normalizing so it matches the exact listener key
+  // (setActiveWebListener uses resolveWebAccountId which only trims, not lowercases).
+  const rawDefaultAccount = (cfg.channels?.whatsapp as { defaultAccount?: string } | undefined)
+    ?.defaultAccount;
+  const requestedAccountId = options.accountId?.trim() || rawDefaultAccount?.trim() || undefined;
+  const { listener: active } = requireActiveWebListener(requestedAccountId);
   const redactedTo = redactIdentifier(to);
   const logger = getChildLogger({
     module: "web-outbound",
