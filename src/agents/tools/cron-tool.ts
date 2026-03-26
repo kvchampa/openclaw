@@ -102,7 +102,23 @@ const CronPatchObjectSchema = Type.Optional(
   Type.Object(
     {
       name: Type.Optional(Type.String({ description: "Job name" })),
-      schedule: CronScheduleSchema,
+      schedule: Type.Optional(
+        Type.Object(
+          {
+            kind: optionalStringEnum(CRON_SCHEDULE_KINDS, { description: "Schedule type" }),
+            at: Type.Optional(Type.String({ description: "ISO-8601 timestamp (kind=at)" })),
+            everyMs: Type.Optional(
+              Type.Number({ description: "Interval in milliseconds (kind=every)" }),
+            ),
+            anchorMs: Type.Optional(
+              Type.Number({ description: "Optional start anchor in milliseconds (kind=every)" }),
+            ),
+            expr: Type.Optional(Type.String({ description: "Cron expression (kind=cron)" })),
+            tz: Type.Optional(Type.String({ description: "IANA timezone (kind=cron)" })),
+          },
+          { additionalProperties: true },
+        ),
+      ),
       sessionTarget: Type.Optional(Type.String({ description: "Session target" })),
       wakeMode: optionalStringEnum(CRON_WAKE_MODES),
       payload: Type.Optional(
