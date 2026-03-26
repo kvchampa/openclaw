@@ -51,6 +51,7 @@ export default definePluginEntry({
         api.runtime.tools.createMemorySearchTool({
           config: ctx.config,
           agentSessionKey: ctx.sessionKey,
+          senderId: ctx.requesterSenderId,
         }),
       { names: ["memory_search"] },
     );
@@ -60,6 +61,7 @@ export default definePluginEntry({
         api.runtime.tools.createMemoryGetTool({
           config: ctx.config,
           agentSessionKey: ctx.sessionKey,
+          senderId: ctx.requesterSenderId,
         }),
       { names: ["memory_get"] },
     );
