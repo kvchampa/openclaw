@@ -9,7 +9,6 @@ import { resolveMemorySearchConfig } from "../memory-search.js";
 import type { AnyAgentTool } from "./common.js";
 import { jsonResult, readNumberParam, readStringParam } from "./common.js";
 
-<<<<<<< HEAD
 type MemoryToolRuntime = typeof import("./memory-tool.runtime.js");
 type MemorySearchManagerResult = Awaited<
   ReturnType<(typeof import("../../memory/index.js"))["getMemorySearchManager"]>
@@ -20,7 +19,8 @@ let memoryToolRuntimePromise: Promise<MemoryToolRuntime> | null = null;
 async function loadMemoryToolRuntime(): Promise<MemoryToolRuntime> {
   memoryToolRuntimePromise ??= import("./memory-tool.runtime.js");
   return await memoryToolRuntimePromise;
-=======
+}
+
 /**
  * Valid platform names for memory isolation.
  * These are channel/provider identifiers that appear in session keys.
@@ -103,7 +103,6 @@ function addPlatformPrefixToSenderId(params: {
     return `${platform}:${senderId}`;
   }
   return senderId;
->>>>>>> 44f9dd7ea8 (fix(memory): add platform prefix to prevent cross-platform ID collisions)
 }
 
 const MemorySearchSchema = Type.Object({
