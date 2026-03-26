@@ -75,6 +75,7 @@ export type ChatProps = {
   disabledReason: string | null;
   error: string | null;
   sessions: SessionsListResult | null;
+  showPricingThresholdNotice?: boolean;
   focusMode: boolean;
   sidebarOpen?: boolean;
   sidebarContent?: string | null;
@@ -247,76 +248,191 @@ function renderFallbackIndicator(status: FallbackIndicatorStatus | null | undefi
   `;
 }
 
+type ContextNoticeDefaults = {
+  modelProvider?: string | null;
+  model: string | null;
+  contextTokens: number | null;
+};
+
+type ContextThresholdMetadata = {
+  modelContextTokens?: number;
+  pricingThresholdTokens?: number;
+};
+
+const KNOWN_CONTEXT_THRESHOLDS: Record<string, ContextThresholdMetadata> = {
+  "openai/gpt-5.4": {
+    modelContextTokens: 1_050_000,
+    pricingThresholdTokens: 272_000,
+  },
+  "openai/gpt-5.4-pro": {
+    modelContextTokens: 1_050_000,
+    pricingThresholdTokens: 272_000,
+  },
+  "openai-codex/gpt-5.4": {
+    modelContextTokens: 1_050_000,
+    pricingThresholdTokens: 272_000,
+  },
+  "google/gemini-2.5-pro": {
+    pricingThresholdTokens: 200_000,
+  },
+  "google/gemini-3-pro-preview": {
+    pricingThresholdTokens: 200_000,
+  },
+  "google/gemini-3.1-pro-preview": {
+    pricingThresholdTokens: 200_000,
+  },
+  "google-gemini-cli/gemini-3-pro-preview": {
+    pricingThresholdTokens: 200_000,
+  },
+  "google-gemini-cli/gemini-3.1-pro-preview": {
+    pricingThresholdTokens: 200_000,
+  },
+};
+
+function resolveKnownContextThresholds(
+  session: GatewaySessionRow | undefined,
+  defaults: ContextNoticeDefaults | null | undefined,
+): ContextThresholdMetadata | null {
+  const rawModel = (session?.model ?? defaults?.model ?? "").trim().toLowerCase();
+  const provider = (session?.modelProvider ?? defaults?.modelProvider ?? "").trim().toLowerCase();
+  const candidates = new Set<string>();
+  if (rawModel) {
+    candidates.add(rawModel);
+    if (provider && !rawModel.includes("/")) {
+      candidates.add(`${provider}/${rawModel}`);
+    }
+  }
+  for (const key of candidates) {
+    const matched = KNOWN_CONTEXT_THRESHOLDS[key];
+    if (matched) {
+      return matched;
+    }
+  }
+  return null;
+}
+
+function resolveNoticeTone(ratio: number) {
+  if (ratio >= 0.95) {
+    return { color: "rgb(220, 38, 38)", bg: "rgba(220, 38, 38, 0.16)" };
+  }
+  if (ratio >= 0.85) {
+    return { color: "rgb(217, 119, 6)", bg: "rgba(217, 119, 6, 0.14)" };
+  }
+  return { color: "rgb(37, 99, 235)", bg: "rgba(37, 99, 235, 0.10)" };
+}
+
 /**
- * Compact notice when context usage reaches 85%+.
- * Progressively shifts from amber (85%) to red (90%+).
+ * Show separate pricing-threshold and model-context pills when we know both.
+ * Falls back to the legacy single warning when only a runtime limit is available.
  */
-/** Parse a 6-digit CSS hex color string to [r, g, b] integer components. */
-function parseHexRgb(hex: string): [number, number, number] | null {
-  const h = hex.trim().replace(/^#/, "");
-  if (!/^[0-9a-fA-F]{6}$/.test(h)) {
-    return null;
-  }
-  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
-}
-
-let cachedThemeNoticeColors: {
-  warnHex: string;
-  dangerHex: string;
-  warnRgb: [number, number, number];
-  dangerRgb: [number, number, number];
-} | null = null;
-
-function getThemeNoticeColors() {
-  if (cachedThemeNoticeColors) {
-    return cachedThemeNoticeColors;
-  }
-  const rootStyle = getComputedStyle(document.documentElement);
-  const warnHex = rootStyle.getPropertyValue("--warn").trim() || "#f59e0b";
-  const dangerHex = rootStyle.getPropertyValue("--danger").trim() || "#ef4444";
-  cachedThemeNoticeColors = {
-    warnHex,
-    dangerHex,
-    warnRgb: parseHexRgb(warnHex) ?? [245, 158, 11],
-    dangerRgb: parseHexRgb(dangerHex) ?? [239, 68, 68],
-  };
-  return cachedThemeNoticeColors;
-}
-
 function renderContextNotice(
   session: GatewaySessionRow | undefined,
-  defaultContextTokens: number | null,
+  defaults: ContextNoticeDefaults | null | undefined,
+  showPricingThresholdNotice = true,
 ) {
-  if (session?.totalTokensFresh === false) {
+  const inputUsed = session?.inputTokens ?? 0;
+  const contextUsed = session?.totalTokens ?? 0;
+  const hasFreshContextUsed = session?.totalTokensFresh !== false && contextUsed > 0;
+  const runtimeLimit = session?.contextTokens ?? defaults?.contextTokens ?? 0;
+  const known = resolveKnownContextThresholds(session, defaults);
+  const modelLimit = known?.modelContextTokens ?? runtimeLimit;
+  if (!modelLimit || (!hasFreshContextUsed && !inputUsed)) {
     return nothing;
   }
-  const used = session?.totalTokens ?? 0;
-  const limit = session?.contextTokens ?? defaultContextTokens ?? 0;
-  if (!used || !limit) {
+
+  const effectiveContextUsed = hasFreshContextUsed ? contextUsed : inputUsed;
+  const modelRatio = effectiveContextUsed / modelLimit;
+  const shouldShowPricing =
+    showPricingThresholdNotice &&
+    typeof known?.pricingThresholdTokens === "number" &&
+    inputUsed >= known.pricingThresholdTokens;
+  const shouldShowModel = modelRatio >= 0.85;
+  if (!shouldShowPricing && !shouldShowModel) {
     return nothing;
   }
-  const ratio = used / limit;
-  if (ratio < 0.85) {
+
+  const runtimeDiffers = runtimeLimit > 0 && runtimeLimit !== modelLimit;
+  const tone = resolveNoticeTone(modelRatio);
+  const pricingThreshold = showPricingThresholdNotice
+    ? (known?.pricingThresholdTokens ?? null)
+    : null;
+  const shouldShowModelWarning = effectiveContextUsed >= modelLimit;
+  const shouldShowCompactionHint =
+    shouldShowPricing && hasFreshContextUsed && contextUsed < modelLimit;
+  const shouldShow = shouldShowPricing || shouldShowModelWarning || shouldShowModel;
+  if (!shouldShow) {
     return nothing;
   }
-  const pct = Math.min(Math.round(ratio * 100), 100);
-  // Read theme semantic tokens so color tracks the active theme (Dash, dark, light …)
-  const { warnRgb, dangerRgb } = getThemeNoticeColors();
-  const [wr, wg, wb] = warnRgb;
-  const [dr, dg, db] = dangerRgb;
-  // Blend from --warn at 85% usage to --danger at 95%+ usage
-  const t = Math.min(Math.max((ratio - 0.85) / 0.1, 0), 1);
-  const r = Math.round(wr + (dr - wr) * t);
-  const g = Math.round(wg + (dg - wg) * t);
-  const b = Math.round(wb + (db - wb) * t);
-  const color = `rgb(${r}, ${g}, ${b})`;
-  const bgOpacity = 0.08 + 0.08 * t;
-  const bg = `rgba(${r}, ${g}, ${b}, ${bgOpacity})`;
+
   return html`
-    <div class="context-notice" role="status" style="--ctx-color:${color};--ctx-bg:${bg}">
-      <svg class="context-notice__icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-      <span>${pct}% context used</span>
-      <span class="context-notice__detail">${formatTokensCompact(used)} / ${formatTokensCompact(limit)}</span>
+    <div
+      class="context-notice context-notice--stacked"
+      role="status"
+      style="--ctx-color:${tone.color};--ctx-bg:${tone.bg}"
+      title=${
+        runtimeDiffers
+          ? `Model context window is ${formatTokensCompact(modelLimit)}; runtime currently budgets ${formatTokensCompact(runtimeLimit)} for compaction.`
+          : `Model context window: ${formatTokensCompact(modelLimit)}`
+      }
+    >
+      <div class="context-notice__summary">
+        <svg class="context-notice__icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 9v4" />
+          <path d="M12 17h.01" />
+          <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.72 3h16.92a2 2 0 0 0 1.72-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
+        </svg>
+        <span class="context-notice__summary-label">Model context</span>
+        <span class="context-notice__metric context-notice__metric--used">
+          Used ${formatTokensCompact(effectiveContextUsed)}
+        </span>
+        ${
+          pricingThreshold
+            ? html`
+              ${
+                hasFreshContextUsed
+                  ? html`
+                      <span class="context-notice__separator">/</span>
+                    `
+                  : nothing
+              }
+              <span class="context-notice__metric context-notice__metric--pricing">
+                Higher-rate ${formatTokensCompact(pricingThreshold)}
+              </span>
+            `
+            : nothing
+        }
+        <span class="context-notice__separator">/</span>
+        <span class="context-notice__metric context-notice__metric--limit">
+          Limit ${formatTokensCompact(modelLimit)}
+        </span>
+      </div>
+      ${
+        shouldShowPricing && pricingThreshold
+          ? html`
+              <div class="context-notice__note context-notice__note--pricing">
+                Higher-rate billing threshold crossed.
+              </div>
+            `
+          : nothing
+      }
+      ${
+        shouldShowCompactionHint
+          ? html`
+              <div class="context-notice__note context-notice__note--pricing">
+                Auto-compaction tracks current context, not cumulative session usage.
+              </div>
+            `
+          : nothing
+      }
+      ${
+        shouldShowModelWarning
+          ? html`
+              <div class="context-notice__note context-notice__note--limit">
+                Estimated model context is at or beyond the ceiling — auto-compaction or overflow is likely.
+              </div>
+            `
+          : nothing
+      }
     </div>
   `;
 }
@@ -656,14 +772,13 @@ function renderSearchBar(requestUpdate: () => void): TemplateResult | typeof not
       <input
         type="text"
         placeholder="Search messages..."
-        aria-label="Search messages"
         .value=${vs.searchQuery}
         @input=${(e: Event) => {
           vs.searchQuery = (e.target as HTMLInputElement).value;
           requestUpdate();
         }}
       />
-      <button class="btn btn--ghost" aria-label="Close search" @click=${() => {
+      <button class="btn-ghost" @click=${() => {
         vs.searchOpen = false;
         vs.searchQuery = "";
         requestUpdate();
@@ -701,7 +816,7 @@ function renderPinnedSection(
       }}>
         ${icons.bookmark}
         ${entries.length} pinned
-        <span class="collapse-chevron ${vs.pinnedExpanded ? "" : "collapse-chevron--collapsed"}">${icons.chevronDown}</span>
+        ${vs.pinnedExpanded ? icons.chevronDown : icons.chevronRight}
       </button>
       ${
         vs.pinnedExpanded
@@ -712,7 +827,7 @@ function renderPinnedSection(
                 <div class="agent-chat__pinned-item">
                   <span class="agent-chat__pinned-role">${role === "user" ? "You" : "Assistant"}</span>
                   <span class="agent-chat__pinned-text">${text.slice(0, 100)}${text.length > 100 ? "..." : ""}</span>
-                  <button class="btn btn--ghost" @click=${() => {
+                  <button class="btn-ghost" @click=${() => {
                     pinned.unpin(index);
                     requestUpdate();
                   }} title="Unpin">
@@ -740,15 +855,13 @@ function renderSlashMenu(
   // Arg-picker mode: show options for the selected command
   if (vs.slashMenuMode === "args" && vs.slashMenuCommand && vs.slashMenuArgItems.length > 0) {
     return html`
-      <div class="slash-menu" role="listbox" aria-label="Command arguments">
+      <div class="slash-menu">
         <div class="slash-menu-group">
           <div class="slash-menu-group__label">/${vs.slashMenuCommand.name} ${vs.slashMenuCommand.description}</div>
           ${vs.slashMenuArgItems.map(
             (arg, i) => html`
               <div
                 class="slash-menu-item ${i === vs.slashMenuIndex ? "slash-menu-item--active" : ""}"
-                role="option"
-                aria-selected=${i === vs.slashMenuIndex}
                 @click=${() => selectSlashArg(arg, props, requestUpdate, true)}
                 @mouseenter=${() => {
                   vs.slashMenuIndex = i;
@@ -801,8 +914,6 @@ function renderSlashMenu(
           ({ cmd, globalIdx }) => html`
             <div
               class="slash-menu-item ${globalIdx === vs.slashMenuIndex ? "slash-menu-item--active" : ""}"
-              role="option"
-              aria-selected=${globalIdx === vs.slashMenuIndex}
               @click=${() => selectSlashCommand(cmd, props, requestUpdate)}
               @mouseenter=${() => {
                 vs.slashMenuIndex = globalIdx;
@@ -830,7 +941,7 @@ function renderSlashMenu(
   }
 
   return html`
-    <div class="slash-menu" role="listbox" aria-label="Slash commands">
+    <div class="slash-menu">
       ${sections}
       <div class="slash-menu-footer">
         <kbd>↑↓</kbd> navigate
@@ -1208,7 +1319,11 @@ export function renderChat(props: ChatProps) {
 
       ${renderFallbackIndicator(props.fallbackStatus)}
       ${renderCompactionIndicator(props.compactionStatus)}
-      ${renderContextNotice(activeSession, props.sessions?.defaults?.contextTokens ?? null)}
+      ${renderContextNotice(
+        activeSession,
+        props.sessions?.defaults ?? null,
+        props.showPricingThresholdNotice ?? true,
+      )}
 
       ${
         props.showNewMessages
@@ -1259,7 +1374,6 @@ export function renderChat(props: ChatProps) {
                 document.querySelector<HTMLInputElement>(".agent-chat__file-input")?.click();
               }}
               title="Attach file"
-              aria-label="Attach file"
               ?disabled=${!props.connected}
             >
               ${icons.paperclip}
@@ -1329,7 +1443,7 @@ export function renderChat(props: ChatProps) {
                 ? nothing
                 : html`
                     <button
-                      class="btn btn--ghost"
+                      class="btn-ghost"
                       @click=${props.onNewSession}
                       title="New session"
                       aria-label="New session"
@@ -1338,14 +1452,14 @@ export function renderChat(props: ChatProps) {
                     </button>
                   `
             }
-            <button class="btn btn--ghost" @click=${() => exportMarkdown(props)} title="Export" aria-label="Export chat" ?disabled=${props.messages.length === 0}>
+            <button class="btn-ghost" @click=${() => exportMarkdown(props)} title="Export" ?disabled=${props.messages.length === 0}>
               ${icons.download}
             </button>
 
             ${
               canAbort && (isBusy || props.sending)
                 ? html`
-                  <button class="chat-send-btn chat-send-btn--stop" @click=${props.onAbort} title="Stop" aria-label="Stop generating">
+                  <button class="chat-send-btn chat-send-btn--stop" @click=${props.onAbort} title="Stop">
                     ${icons.stop}
                   </button>
                 `
@@ -1360,7 +1474,6 @@ export function renderChat(props: ChatProps) {
                     }}
                     ?disabled=${!props.connected || props.sending}
                     title=${isBusy ? "Queue" : "Send"}
-                    aria-label=${isBusy ? "Queue message" : "Send message"}
                   >
                     ${icons.send}
                   </button>
