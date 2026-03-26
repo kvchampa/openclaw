@@ -423,13 +423,22 @@ export function createSessionStatusTool(opts?: {
       const hasExplicitModelOverride = Boolean(
         resolved.entry.providerOverride?.trim() || resolved.entry.modelOverride?.trim(),
       );
+      const runtimeProviderForCard = runtimeModelIdentity.provider?.trim();
+      const runtimeModelForCard = runtimeModelIdentity.model.trim();
       const defaultProviderForCard = hasExplicitModelOverride
         ? configured.provider
-        : runtimeModelIdentity.provider?.trim() || configured.provider;
+        : (runtimeProviderForCard ?? "");
       const defaultModelForCard = hasExplicitModelOverride
         ? configured.model
-        : runtimeModelIdentity.model.trim() || configured.model;
-      const providerForCard = resolved.entry.providerOverride?.trim() || defaultProviderForCard;
+        : (runtimeModelForCard || configured.model);
+      // Preserve the "provider unknown" case for legacy runtime-only sessions so the
+      // status card does not synthesize a configured provider/model pair that never ran.
+      const statusSessionEntry =
+        !hasExplicitModelOverride && !runtimeProviderForCard && runtimeModelForCard
+          ? { ...resolved.entry, providerOverride: "" }
+          : resolved.entry;
+      const providerOverrideForCard = statusSessionEntry.providerOverride?.trim();
+      const providerForCard = providerOverrideForCard ?? defaultProviderForCard;
       const usageProvider = resolveUsageProviderId(providerForCard);
       let usageLine: string | undefined;
       if (usageProvider) {
@@ -484,7 +493,9 @@ export function createSessionStatusTool(opts?: {
 
       const agentDefaults = cfg.agents?.defaults ?? {};
       const agentConfig = resolveAgentConfig(cfg, agentId);
-      const defaultLabel = `${defaultProviderForCard}/${defaultModelForCard}`;
+      const defaultLabel = defaultProviderForCard
+        ? `${defaultProviderForCard}/${defaultModelForCard}`
+        : defaultModelForCard;
       const agentModel =
         typeof agentDefaults.model === "object" && agentDefaults.model
           ? { ...agentDefaults.model, primary: defaultLabel }
@@ -501,14 +512,14 @@ export function createSessionStatusTool(opts?: {
           typeof agentDefaults.contextTokens === "number" && agentDefaults.contextTokens > 0
             ? agentDefaults.contextTokens
             : undefined,
-        sessionEntry: resolved.entry,
+        sessionEntry: statusSessionEntry,
         sessionKey: resolved.key,
         sessionStorePath: storePath,
         groupActivation,
         modelAuth: resolveModelAuthLabel({
           provider: providerForCard,
           cfg,
-          sessionEntry: resolved.entry,
+          sessionEntry: statusSessionEntry,
           agentDir,
         }),
         usageLine,

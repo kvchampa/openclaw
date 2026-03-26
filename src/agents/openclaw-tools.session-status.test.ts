@@ -450,6 +450,35 @@ describe("session_status tool", () => {
     );
   });
 
+  it("preserves an unknown runtime provider in the selected status card model", async () => {
+    resetSessionStore({
+      main: {
+        sessionId: "legacy-runtime-model",
+        updatedAt: 10,
+        model: "legacy-runtime-model",
+      },
+    });
+
+    const tool = getSessionStatusTool();
+
+    await tool.execute("call-legacy-runtime-model", {});
+
+    expect(buildStatusMessageMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        agent: expect.objectContaining({
+          model: expect.objectContaining({
+            primary: "legacy-runtime-model",
+          }),
+        }),
+        sessionEntry: expect.objectContaining({
+          model: "legacy-runtime-model",
+          providerOverride: "",
+        }),
+        modelAuth: undefined,
+      }),
+    );
+  });
+
   it("passes per-agent thinkingDefault through to the status card", async () => {
     resetSessionStore({
       "agent:kira:main": {
@@ -457,38 +486,43 @@ describe("session_status tool", () => {
         updatedAt: 10,
       },
     });
-    mockConfig = {
-      session: { mainKey: "main", scope: "per-sender" },
-      agents: {
-        defaults: {
-          model: { primary: "openai/gpt-5.4" },
-          models: {},
-        },
-        list: [
-          {
-            id: "kira",
-            model: "openai/gpt-5.4",
-            thinkingDefault: "xhigh",
+    const savedConfig = mockConfig;
+    try {
+      mockConfig = {
+        session: { mainKey: "main", scope: "per-sender" },
+        agents: {
+          defaults: {
+            model: { primary: "openai/gpt-5.4" },
+            models: {},
           },
-        ],
-      },
-      tools: {
-        agentToAgent: { enabled: false },
-      },
-    };
+          list: [
+            {
+              id: "kira",
+              model: "openai/gpt-5.4",
+              thinkingDefault: "xhigh",
+            },
+          ],
+        },
+        tools: {
+          agentToAgent: { enabled: false },
+        },
+      };
 
-    const tool = getSessionStatusTool("agent:kira:main");
+      const tool = getSessionStatusTool("agent:kira:main");
 
-    await tool.execute("call-agent-thinking", {});
+      await tool.execute("call-agent-thinking", {});
 
-    expect(buildStatusMessageMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        agentId: "kira",
-        agent: expect.objectContaining({
-          thinkingDefault: "xhigh",
+      expect(buildStatusMessageMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          agentId: "kira",
+          agent: expect.objectContaining({
+            thinkingDefault: "xhigh",
+          }),
         }),
-      }),
-    );
+      );
+    } finally {
+      mockConfig = savedConfig;
+    }
   });
 
   it("resolves sessionId inputs", async () => {
