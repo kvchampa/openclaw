@@ -186,6 +186,7 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
         workspaceDir,
         settings,
         purpose: params.purpose,
+        userId: settings.isolation.enabled ? userId : undefined,
       });
     }
     const existing = INDEX_CACHE.get(key);

@@ -82,6 +82,7 @@ export async function readAgentMemoryFile(params: {
   relPath: string;
   from?: number;
   lines?: number;
+  userId?: string;
 }): Promise<{ text: string; path: string }> {
   const settings = resolveMemorySearchConfig(params.cfg, params.agentId);
   if (!settings) {
@@ -93,5 +94,6 @@ export async function readAgentMemoryFile(params: {
     relPath: params.relPath,
     from: params.from,
     lines: params.lines,
+    userId: settings.isolation.enabled ? params.userId : undefined,
   });
 }

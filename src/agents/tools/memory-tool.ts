@@ -302,6 +302,7 @@ export function createMemoryGetTool(options: {
               relPath,
               from: from ?? undefined,
               lines: lines ?? undefined,
+              userId,
             });
             return jsonResult(result);
           } catch (err) {
