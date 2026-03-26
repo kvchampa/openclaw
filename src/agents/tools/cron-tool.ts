@@ -36,7 +36,7 @@ const REMINDER_CONTEXT_MARKER = "\n\nRecent context:\n";
 const CronScheduleSchema = Type.Optional(
   Type.Object(
     {
-      kind: stringEnum(CRON_SCHEDULE_KINDS, { description: "Schedule type" }),
+      kind: optionalStringEnum(CRON_SCHEDULE_KINDS, { description: "Schedule type" }),
       at: Type.Optional(Type.String({ description: "ISO-8601 timestamp (kind=at)" })),
       everyMs: Type.Optional(Type.Number({ description: "Interval in milliseconds (kind=every)" })),
       anchorMs: Type.Optional(
@@ -52,7 +52,7 @@ const CronScheduleSchema = Type.Optional(
 const CronPayloadSchema = Type.Optional(
   Type.Object(
     {
-      kind: stringEnum(CRON_PAYLOAD_KINDS, { description: "Payload type" }),
+      kind: optionalStringEnum(CRON_PAYLOAD_KINDS, { description: "Payload type" }),
       text: Type.Optional(Type.String({ description: "Message text (kind=systemEvent)" })),
       message: Type.Optional(Type.String({ description: "Agent prompt (kind=agentTurn)" })),
       model: Type.Optional(Type.String({ description: "Model override" })),
@@ -67,7 +67,7 @@ const CronPayloadSchema = Type.Optional(
 const CronDeliverySchema = Type.Optional(
   Type.Object(
     {
-      mode: stringEnum(CRON_DELIVERY_MODES, { description: "Delivery mode" }),
+      mode: optionalStringEnum(CRON_DELIVERY_MODES, { description: "Delivery mode" }),
       channel: Type.Optional(Type.String({ description: "Delivery channel" })),
       to: Type.Optional(Type.String({ description: "Delivery target" })),
       bestEffort: Type.Optional(Type.Boolean()),
